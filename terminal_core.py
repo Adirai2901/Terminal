@@ -11,12 +11,24 @@ except:
     HAS_PSUTIL = False
 
 # Optional color support
+# Optional color support
 try:
     from colorama import Fore, Style, init
     init(autoreset=True)
     HAS_COLOR = True
-except:
+except ImportError:
     HAS_COLOR = False
+    # Fallback dummy color definitions
+    class Dummy:
+        RESET_ALL = ''
+        RED = ''
+        GREEN = ''
+        YELLOW = ''
+        CYAN = ''
+        MAGENTA = ''
+    Fore = Dummy()
+    Style = Dummy()
+
 
 class TerminalCore:
     def __init__(self, start_dir=None):
