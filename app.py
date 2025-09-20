@@ -28,36 +28,77 @@ term = WebTerminal(BASE_DIR)
 # Web UI template
 TEMPLATE = """
 <!doctype html>
-<title>CodeMate Mini Terminal</title>
-<style>
-body { font-family: Arial; background:#0f172a; color:#e6eef8; padding: 20px; }
-#out { white-space: pre-wrap; background:#071029; padding:10px; border-radius:6px; min-height:300px; }
-input { width: 80%; padding: 8px; border-radius:4px; border: none; }
-button { padding:8px 12px; border-radius:4px; }
-.container{max-width:900px;margin:auto}
-</style>
-<div class="container">
-<h2>CodeMate Mini Terminal</h2>
-<div id="out">Welcome. Workspace: {{workspace}}</div>
-<br>
-<input id="cmd" placeholder="Type command (e.g., ls, pwd, help)" />
-<button onclick="run()">Run</button>
-<script>
-async function run(){
-  const cmd = document.getElementById('cmd').value;
-  const res = await fetch('/api/exec', {
-    method:'POST', headers:{'Content-Type':'application/json'},
-    body: JSON.stringify({cmd})
-  });
-  const j = await res.json();
-  const out = document.getElementById('out');
-  out.textContent += "\\n$ " + cmd + "\\n" + j.output + "\\n";
-  window.scrollTo(0, document.body.scrollHeight);
-  document.getElementById('cmd').value='';
-}
-</script>
-</div>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>AI CodeMate Terminal</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { background-color: #0f172a; color: #e6eef8; font-family: monospace; }
+    #out { white-space: pre-wrap; background: #071029; padding: 12px; border-radius: 8px; height: 400px; overflow-y: auto; }
+    input:focus { outline: none; }
+  </style>
+</head>
+<body class="flex flex-col items-center justify-start min-h-screen p-6">
+  <div class="w-full max-w-3xl">
+    <h1 class="text-2xl font-bold mb-4 text-teal-400">AI-powered CodeMate Terminal</h1>
+    <div id="out">Welcome. Workspace: {{workspace}}</div>
+    <div class="flex mt-4 gap-2">
+      <input id="cmd" class="flex-1 px-3 py-2 rounded bg-gray-800 text-white" placeholder="Type command or English instruction"/>
+      <button onclick="run()" class="bg-teal-500 hover:bg-teal-600 px-4 py-2 rounded font-semibold">Run</button>
+      <button onclick="clearOut()" class="bg-red-500 hover:bg-red-600 px-4 py-2 rounded font-semibold">Clear</button>
+    </div>
+  </div>
+
+  <script>
+    const out = document.getElementById('out');
+    const cmdInput = document.getElementById('cmd');
+    let history = [];
+    let pointer = -1;
+
+    cmdInput.addEventListener("keydown", async (e) => {
+      if(e.key === "Enter") {
+        await run();
+      }
+      if(e.key === "ArrowUp") {
+        pointer = Math.min(pointer + 1, history.length - 1);
+        cmdInput.value = history[history.length - 1 - pointer] || '';
+      }
+      if(e.key === "ArrowDown") {
+        pointer = Math.max(pointer - 1, -1);
+        cmdInput.value = pointer >= 0 ? history[history.length - 1 - pointer] : '';
+      }
+    });
+
+    async function run(){
+      const cmd = cmdInput.value.trim();
+      if(!cmd) return;
+      history.push(cmd);
+      pointer = -1;
+
+      const res = await fetch('/api/exec', {
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({cmd})
+      });
+      const j = await res.json();
+      const colorizedOutput = j.output.includes("Error") 
+        ? `\\x1b[31m${j.output}\\x1b[0m` 
+        : j.output;
+
+      out.textContent += "\\n$ " + cmd + "\\n" + colorizedOutput + "\\n";
+      out.scrollTop = out.scrollHeight;
+      cmdInput.value = '';
+    }
+
+    function clearOut(){
+      out.textContent = "";
+    }
+  </script>
+</body>
+</html>
 """
+
 
 @app.route("/")
 def index():
